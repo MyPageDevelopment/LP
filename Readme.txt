@@ -1,8 +1,7 @@
 ================================================================================
   TAREA SEMESTRAL: INTÉRPRETE DE TOPOLOGÍAS DE STREAM PROCESSING
-  Asignatura : Lenguajes y Autómatas / Compiladores
-  Grupo      : Grupo [COMPLETAR NUMERO]
-  Integrantes: [COMPLETAR NOMBRES DE INTEGRANTES]
+  Asignatura : Lenguaje de Programación 
+  Integrantes: Daniel Belozo, Renata Orozco, Mariajosé Baxmann
 ================================================================================
 
 1. DESCRIPCIÓN GENERAL
