@@ -77,8 +77,54 @@ El lenguaje soporta las siguientes instrucciones:
   - Iniciar Simulación:
       SIMULAR <cantidad_eventos>;
 
+6. ANÁLISIS LÉXICO: EXPRESIONES REGULARES
+--------------------------------------------------------------------------------
+El analizador léxico (lexer.py) está implementado con PLY Lex. Recibe el texto
+del archivo .dsl y lo divide en tokens, que luego entrega al analizador
+sintáctico uno por uno.
 
-6. VALIDACIONES SEMÁNTICAS Y ESTRUCTURALES DEL GRAFO
+Tokens reconocidos:
+
+  Token        Expresión regular            Reconoce
+  -----------  ---------------------------  ----------------------------------
+  NUMBER       \d+                          Números enteros positivos. Su
+                                            valor se convierte a int.
+  IDENT        [a-zA-Z_][a-zA-Z0-9_]*       Nombres de nodos (f1, op_2). Debe
+                                            empezar con letra o "_"; después
+                                            admite letras, dígitos y "_".
+  SEMICOLON    ;                            Punto y coma, opcional al final de
+                                            cada instrucción.
+
+Palabras reservadas:
+  FUENTE, OPERADOR, TIEMPO_SERVICIO, REPLICAS, SUMIDERO, CONECTAR, A, SIMULAR
+
+  No distinguen mayúsculas de minúsculas: "fuente" y "FUENTE" son la misma
+  palabra. No tienen una ER propia: primero se reconocen con la ER de IDENT y
+  luego se buscan en un diccionario. Si la palabra está, se le asigna su tipo
+  de palabra reservada; si no está, queda como IDENT. Así, un nombre como
+  "FUENTEX" se reconoce completo como IDENT y no se corta en "FUENTE" + "X".
+
+Elementos descartados (no generan tokens):
+  Comentarios       //.*     Desde "//" hasta el final de la línea.
+  Espacios          " \t\r"  Espacios, tabulaciones y retornos de carro.
+  Saltos de línea   \n+      No generan tokens, pero aumentan el contador de
+                             línea (lineno) que se usa en los mensajes de error.
+
+Errores léxicos:
+  Si un carácter no calza con ninguna ER (por ejemplo "#" en "f#1"), se
+  informa el error con su número de línea. El lexer salta ese carácter y sigue
+  leyendo, para mostrar todos los errores de una vez. Si hubo al menos un
+  error léxico, el programa se detiene y no se ejecuta la simulación. Los
+  errores léxicos se informan antes que los sintácticos, porque un carácter
+  inválido suele provocar también un error sintáctico en la misma línea.
+
+Limitación:
+  Como "A" es palabra reservada, no se puede usar "a" como nombre de nodo:
+  "FUENTE a;" produce un error sintáctico, porque el lexer lo entrega como
+  FUENTE A ; y la gramática espera un IDENT después de FUENTE.
+
+
+8. VALIDACIONES SEMÁNTICAS Y ESTRUCTURALES DEL GRAFO
 --------------------------------------------------------------------------------
 Antes de simular, el intérprete valida:
   1. Identificadores únicos en la tabla de símbolos y referencias válidas.
@@ -91,7 +137,7 @@ Antes de simular, el intérprete valida:
      y tener camino hacia un sumidero.
 
 
-7. SIMULACIÓN Y BALANCEO ROUND-ROBIN
+9. SIMULACIÓN Y BALANCEO ROUND-ROBIN
 --------------------------------------------------------------------------------
 La simulación inyecta los eventos solicitados y los propaga por los canales:
   - Cada operador distribuye las tuplas entre sus réplicas de forma alternada.
@@ -111,9 +157,11 @@ estudiantes en el Readme:
     distribución equilibrada y uniforme de la carga a lo largo del flujo.
 
 
-8. USO DE HERRAMIENTAS DE INTELIGENCIA ARTIFICIAL
+10. USO DE HERRAMIENTAS DE INTELIGENCIA ARTIFICIAL
 --------------------------------------------------------------------------------
 En conformidad con la autorización explícita emitida por el profesor al curso
 vía correo electrónico, se emplearon herramientas de Inteligencia Artificial
 como apoyo para la consulta de documentación, diseño de pruebas y refactorización
 del código.
+
+11. CORRECCIONES RESPECTO A LA PRIMERA ENTREGA

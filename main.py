@@ -8,7 +8,7 @@ from parser import parsear
 def main():
     print("=" * 80)
     print("   INTÉRPRETE DE TOPOLOGÍAS DE STREAM PROCESSING - CONTROL 1")
-    print("   Asignatura: Lenguajes y Autómatas / Compiladores")
+    print("   Asignatura: Lenguajes de Programación")
     print("=" * 80)
 
     if len(sys.argv) < 2:
@@ -26,13 +26,20 @@ def main():
         codigo = f.read()
 
     print("[*] Ejecutando análisis léxico y sintáctico...")
-    topologia, errores_sintacticos = parsear(codigo)
+    topologia, errores_sintacticos, lexer_errores = parsear(codigo)
+    if lexer_errores:
+            print(f"\n[!] Se encontraron {len(lexer_errores)} error(es) léxico(s):")
+            for err in lexer_errores:
+                print(f"    -> {err}")
+            sys.exit(1)
 
     if errores_sintacticos:
         print(f"\n[!] Se encontraron {len(errores_sintacticos)} error(es) sintáctico(s):")
         for err in errores_sintacticos:
             print(f"    -> {err}")
         sys.exit(1)
+
+
 
     print(f"[+] Sintaxis válida. Nodos: {len(topologia.nodos)} | Eventos a simular: {topologia.eventos_a_simular}")
 

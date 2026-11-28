@@ -50,11 +50,19 @@ def t_NUMBER(t):
 def t_newline(t):
     r'\n+'
     t.lexer.lineno += len(t.value)
+    #El lexer cuenta las líneas: t.lexer.lineno
+    #t.lexer.lineno es un contador que lleva el lexer. Parte en 1, y cada vez que el lexer encuentra un salto de línea (\n), le suma uno. Si encuentra varios seguidos (\n\n\n), suma 3, porque len(t.value) es la cantidad de saltos.
+    #p.lineno(1) significa "¿en qué línea estaba la pieza 1 de esta regla?"
 
 # Manejo de caracteres no reconocidos
 def t_error(t):
-    print(f"[Error Léxico] Carácter inválido '{t.value[0]}' en la línea {t.lineno}")
+    msg = f"[Error Léxico] Carácter inválido '{t.value[0]}' en la línea {t.lineno}"
+    t.lexer.errores.append(msg)     # ¿qué método agrega a una lista? (míralo en p_error)
+    #dentro de t_error, t es el token, y t.lexer es el lexer completo. Ahí vive la lista que creaste en el paso 1.
+    print(msg)
     t.lexer.skip(1)
 
 def construir_lexer():
-    return lex.lex()
+    lexer = lex.lex()
+    lexer.errores = []     # ¿con qué valor parte una lista vacía?
+    return lexer
