@@ -23,7 +23,6 @@ def p_program(p): #Toda función que empieza con p_ es una regla para PLY.
 
 def p_statement_list(p):
     '''statement_list : statement_list statement
-                      | statement
                       | empty'''
     # Regla de agrupación: no ejecuta acciones
 

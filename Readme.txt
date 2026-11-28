@@ -1,7 +1,7 @@
 ================================================================================
   TAREA SEMESTRAL: INTÉRPRETE DE TOPOLOGÍAS DE STREAM PROCESSING
   Asignatura : Lenguaje de Programación 
-  Integrantes: Daniel Belozo, Renata Orozco, Mariajosé Baxmann
+  Integrantes: Daniel Belozo, Renata Orozco, Mariajosé Baxmann (Grupo 9)
 ================================================================================
 
 1. DESCRIPCIÓN GENERAL
@@ -121,6 +121,74 @@ Limitación:
   Como "A" es palabra reservada, no se puede usar "a" como nombre de nodo:
   "FUENTE a;" produce un error sintáctico, porque el lexer lo entrega como
   FUENTE A ; y la gramática espera un IDENT después de FUENTE.
+
+
+7. ANÁLISIS SINTÁCTICO: GRAMÁTICA LIBRE DE CONTEXTO
+--------------------------------------------------------------------------------
+El analizador sintáctico (parser.py) está implementado con PLY Yacc, que
+construye un parser LALR(1): lee los tokens de izquierda a derecha, mirando un
+solo token hacia adelante para decidir qué regla aplicar.
+
+Notación:
+  - MAYÚSCULAS   = terminales (tokens que entrega el lexer).
+  - minúsculas   = no terminales (se definen con su propia regla).
+  - "|"          = separa alternativas ("o").
+  - ε            = vacío (la regla puede no producir nada).
+
+Gramática:
+
+  program        → statement_list
+
+  statement_list → statement_list statement
+                 | ε
+
+  statement      → decl_fuente
+                 | decl_operador
+                 | decl_sumidero
+                 | conexion
+                 | simulacion
+
+  decl_fuente    → FUENTE IDENT opt_semicolon
+
+  decl_operador  → OPERADOR IDENT TIEMPO_SERVICIO NUMBER
+                   REPLICAS NUMBER opt_semicolon
+                 | OPERADOR IDENT TIEMPO_SERVICIO NUMBER opt_semicolon
+
+  decl_sumidero  → SUMIDERO IDENT opt_semicolon
+
+  conexion       → CONECTAR IDENT A IDENT opt_semicolon
+
+  simulacion     → SIMULAR NUMBER opt_semicolon
+
+  opt_semicolon  → SEMICOLON
+                 | ε
+
+Explicación de las reglas:
+  - statement_list es recursiva: parte vacía (ε, caso base) y crece agregando
+    una instrucción a la vez. Así acepta cualquier cantidad de instrucciones,
+    incluido un archivo vacío.
+  - opt_semicolon hace que el ";" sea opcional al final de cada instrucción.
+  - decl_operador tiene dos alternativas: con REPLICAS y sin ella. Si no se
+    indica, el operador queda con 1 réplica.
+
+Eliminación de la ambigüedad:
+  En la primera entrega statement_list tenía una tercera alternativa:
+
+      statement_list → statement_list statement | statement | ε
+
+  La opción "statement" estaba repetida: una lista con una sola instrucción
+  también se obtiene partiendo de ε y agregando una instrucción. El mismo
+  programa podía armarse de dos formas distintas (gramática ambigua), y PLY
+  informaba 5 conflictos shift/reduce, uno por cada palabra que puede iniciar
+  una instrucción. Se eliminó esa alternativa y se verificó, generando el
+  parser con debug=True, que la gramática ya no tiene conflictos.
+
+Errores sintácticos:
+  Si la secuencia de tokens no calza con ninguna regla (por ejemplo, falta el
+  nombre después de FUENTE), se informa el token inesperado y su número de
+  línea. Si el archivo termina en medio de una instrucción, se informa
+  "Fin de archivo inesperado". Con errores sintácticos no se ejecuta la
+  simulación.
 
 
 8. VALIDACIONES SEMÁNTICAS Y ESTRUCTURALES DEL GRAFO
