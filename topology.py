@@ -164,95 +164,53 @@ class Topologia:
         return len(self.errores) == 0
 
     def simular(self):
-        """Simula la emisión de tuplas y el procesamiento con balanceo Round-Robin."""
+        """Ejecuta SIMULAR n: simula n eventos.
+        Un evento es el viaje de UNA tupla desde una FUENTE hasta un SUMIDERO.
+        Cada evento sigue un solo camino, así que tiene un solo tiempo total."""
         print("\n" + "=" * 80)
-        print(" INICIANDO SIMULACIÓN DE EVENTOS EN LA TOPOLOGÍA")
+        print(f" SIMULACIÓN DE {self.eventos_a_simular} EVENTO(S)")
         print("=" * 80)
 
-        # Estado independiente de Round-Robin por canal: (nodo_emisor, replica_emisor, nodo_destino) -> turno
-        turnos_rr = {}
-
-        def obtener_siguiente_replica(emisor, replica_emisor, destino, num_replicas):
-            clave = (emisor, replica_emisor, destino)
-            turno = turnos_rr.get(clave, 0)
-            replica_elegida = turno % num_replicas
-            turnos_rr[clave] = turno + 1
-            return replica_elegida, turno
-
-        def propagar(id_evento, emisor_id, emisor_rep, destino_nombre, ruta, tiempo_acumulado):
-            nodo_dest = self.nodos[destino_nombre]
-
-            if nodo_dest.tipo == 'OPERADOR':
-                rep_id, turno = obtener_siguiente_replica(
-                    emisor_id, emisor_rep, destino_nombre, nodo_dest.replicas
-                )
-                nodo_dest.conteo_replicas[rep_id] += 1
-                tiempo_acumulado += nodo_dest.tiempo_servicio
-                ruta.append(f"{destino_nombre}[replica_{rep_id}]")
-
-                print(f"    |-- [CANAL] Desde '{emisor_id}' -> '{destino_nombre}'")
-                print(f"    |   -> Round-Robin (turno {turno}): asignado a REPLICA #{rep_id} de '{destino_nombre}'")
-                print(f"    |   -> [PROCESANDO] Replica #{rep_id} procesa: \"tupla_sintetica_{id_evento}\"")
-
-                for siguiente in self.adyacentes.get(destino_nombre, []):
-                    propagar(id_evento, f"{destino_nombre}#r{rep_id}", rep_id, siguiente, list(ruta), tiempo_acumulado)
-
-            elif nodo_dest.tipo == 'SUMIDERO':
-                ruta.append(destino_nombre)
-                nodo_dest.tuplas_recibidas.append(id_evento)
-
-                print(f"    |-- [SUMIDERO] '{destino_nombre}' RECIBIO la tupla #{id_evento}")
-                print(f"    |   -> Camino recorrido: {' -> '.join(ruta)}")
-
-                # Formato oficial del Control:
-                # "Evento N: FUENTE f1 -> OPERADOR op1 (T: 5) -> SUMIDERO s1"
-                partes = []
-                for idx, paso in enumerate(ruta):
-                    if idx == 0:
-                        partes.append(f"FUENTE {paso}")
-                    elif idx == len(ruta) - 1:
-                        partes.append(f"SUMIDERO {paso}")
-                    else:
-                        op_nombre = paso.split('[')[0]
-                        op_obj = self.nodos[op_nombre]
-                        partes.append(f"OPERADOR {op_nombre} (T: {op_obj.tiempo_servicio})")
-
-                print(f"    |   -> Evento {id_evento}: {' -> '.join(partes)}")
-                print(f"    |   -> Tiempo total acumulado: {tiempo_acumulado}")
-
-        # Ejecutar los eventos
         fuentes = [n for n in self.nodos.values() if n.tipo == 'FUENTE']
+        turnos = {}  # libretas de round robin: clave -> cuántas tuplas se han repartido
+
+        def siguiente_turno(clave, cantidad):
+            """Round robin: para cada clave devuelve 0, 1, ..., cantidad-1 y vuelve a 0."""
+            turno = turnos.get(clave, 0)
+            turnos[clave] = turno + 1
+            return turno % cantidad
+
         for ev in range(1, self.eventos_a_simular + 1):
-            for f in fuentes:
-                print(f"\n>>> [EVENTO #{ev}] Emitiendo tupla desde SOURCE '{f.nombre}'...")
-                print(f"    Payload: \"tupla_sintetica_{ev}\"")
-                for destino in self.adyacentes.get(f.nombre, []):
-                    propagar(ev, f.nombre, 0, destino, [f.nombre], 0)
+            # 1. Nace la tupla en una fuente (si hay varias, se turnan)
+            nodo = fuentes[siguiente_turno('fuentes', len(fuentes))]
+            traza = [f"FUENTE {nodo.nombre}"]
+            tiempo_total = 0
 
-        # Reporte final
-        print("\n" + "=" * 80)
-        print(" REPORTE FINAL DE LA SIMULACIÓN DE STREAM PROCESSING")
-        print("=" * 80)
-        print(f"\n[1] TOTAL DE TUPLAS EMITIDAS POR FUENTES: {self.eventos_a_simular}")
-        for f in fuentes:
-            print(f"    - Fuente '{f.nombre}': {self.eventos_a_simular} tupla(s) emitida(s)")
+            # 2. La tupla avanza por las aristas hasta llegar a un sumidero
+            while nodo.tipo != 'SUMIDERO':
+                salidas = self.adyacentes[nodo.nombre]
+                destino = salidas[siguiente_turno(('salida', nodo.nombre), len(salidas))]
+                nodo = self.nodos[destino]
 
-        print("\n[2] BALANCEO DE CARGA POR OPERADOR Y RÉPLICAS:")
-        for nodo in self.nodos.values():
-            if nodo.tipo == 'OPERADOR':
-                total = sum(nodo.conteo_replicas)
-                print(f"    - Operador '{nodo.nombre}' (Total: {total} tuplas, Paralelismo: {nodo.replicas}):")
-                for rep, cnt in enumerate(nodo.conteo_replicas):
-                    porc = (cnt / total * 100) if total > 0 else 0
-                    barras = "#" * int(porc / 5)
-                    print(f"        * Réplica #{rep}:  {cnt} tupla(s) [{porc:5.1f}%] {barras}")
+                if nodo.tipo == 'OPERADOR':
+                    # Round robin en la entrada del operador: reparte entre sus réplicas
+                    replica = siguiente_turno(('replica', nodo.nombre), nodo.replicas)
+                    nodo.conteo_replicas[replica] += 1
+                    tiempo_total += nodo.tiempo_servicio
+                    traza.append(f"OPERADOR {nodo.nombre} [réplica {replica + 1}] (T: {nodo.tiempo_servicio})")
+                else:
+                    traza.append(f"SUMIDERO {nodo.nombre}")
 
-        print("\n[3] RESULTADOS EN SUMIDEROS (SINKS):")
-        for nodo in self.nodos.values():
-            if nodo.tipo == 'SUMIDERO':
-                print(f"    - Sumidero '{nodo.nombre}': {len(nodo.tuplas_recibidas)} tupla(s) recolectada(s)")
-                for t_id in nodo.tuplas_recibidas:
-                    print(f"        * Tupla #{t_id} [\"tupla_sintetica_{t_id}\"]")
+            # 3. La tupla llegó: se imprime su recorrido y su tiempo
+            print(f"\nEvento {ev}: " + " -> ".join(traza))
+            print(f"Tiempo total acumulado: {tiempo_total}")
 
-        print("=" * 80)
-        print("\n[ÉXITO] Ejecución y simulación finalizadas correctamente.\n")
+        # Resumen del reparto round robin
+        print("\n" + "-" * 80)
+        print(" TUPLAS ATENDIDAS POR CADA RÉPLICA")
+        print("-" * 80)
+        for n in self.nodos.values():
+            if n.tipo == 'OPERADOR':
+                detalle = ", ".join(f"réplica {i + 1}: {c}" for i, c in enumerate(n.conteo_replicas))
+                print(f"  {n.nombre}: {detalle}")
+        print("\n[ÉXITO] Simulación finalizada.\n")

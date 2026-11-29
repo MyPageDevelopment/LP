@@ -225,22 +225,52 @@ Antes de simular, el intérprete valida:
 
 9. SIMULACIÓN Y BALANCEO ROUND-ROBIN
 --------------------------------------------------------------------------------
-La simulación inyecta los eventos solicitados y los propaga por los canales:
-  - Cada operador distribuye las tuplas entre sus réplicas de forma alternada.
-  - Cada evento registra el camino recorrido y el tiempo de servicio acumulado.
+Definición de evento:
+  Un evento es el recorrido completo de UNA tupla (con contenido sintético),
+  desde la FUENTE que la genera hasta el SUMIDERO que la consume. SIMULAR n
+  produce exactamente n eventos.
 
-Justificación de diseño para operadores replicados adyacentes:
-El enunciado indica que la situación donde dos operadores adyacentes se
-encuentran replicados simultáneamente (ej. 2 réplicas conectadas a 3 réplicas)
-no está completamente especificada y debe ser resuelta y justificada por los
-estudiantes en el Readme:
-  - Decisión tomada: Se implementó un Round-Robin independiente por canal emisor,
-    identificado por la tupla (nodo_emisor, replica_emisor, nodo_destino).
-  - Justificación: En sistemas distribuidos reales (como Apache Storm o Apache Flink),
-    cada réplica emisora toma decisiones de balanceo de forma local. Mantener un
-    puntero independiente por cada réplica emisora evita un estado global compartido
-    (que crearía un cuello de botella o condiciones de carrera), logrando una
-    distribución equilibrada y uniforme de la carga a lo largo del flujo.
+Funcionamiento de simular() (topology.py), por cada evento:
+  1. La tupla nace en una FUENTE y el tiempo acumulado parte en 0.
+  2. Mientras no llegue a un SUMIDERO, avanza por una arista del grafo
+     (Topologia.adyacentes). En cada OPERADOR se elige la réplica que la
+     atiende (round robin) y se suma su TIEMPO_SERVICIO al tiempo acumulado.
+  3. Al llegar al SUMIDERO se imprime la traza y el tiempo total.
+
+Formato de salida (el del enunciado, indicando además la réplica):
+  Evento 1: FUENTE sensor_iot -> OPERADOR filtro_ruido [réplica 1] (T: 4) -> OPERADOR detector_anomalias [réplica 1] (T: 6) -> SUMIDERO consola_alertas
+  Tiempo total acumulado: 10
+
+  Al final se muestra cuántas tuplas atendió cada réplica, para verificar que
+  el reparto es equilibrado.
+
+Round robin:
+  Todas las decisiones de reparto usan la misma función siguiente_turno(),
+  que lleva un contador por cada decisión y devuelve 0, 1, ..., n-1 y vuelve
+  a 0 (usando el resto de la división, turno % n). Se usa en tres casos:
+  - Réplicas: cada OPERADOR replicado reparte las tuplas que le llegan entre
+    sus réplicas en orden circular: la primera a la réplica 1, la segunda a la
+    réplica 2, y así sucesivamente, volviendo a la réplica 1.
+  - Bifurcaciones: si un nodo tiene varias aristas de salida, los eventos se
+    turnan entre ellas.
+  - Varias fuentes: si hay más de una FUENTE, los eventos se turnan entre ellas.
+
+Decisiones de diseño (casos no especificados por el enunciado):
+  a) Operadores replicados adyacentes (ej. 2 réplicas que alimentan a 3):
+     el contador de round robin pertenece al operador destino, no a cada
+     réplica emisora. Así el destino recibe 1, 2, 3, 1, 2, 3 sin importar qué
+     réplica (o qué nodo) le envía la tupla.
+     Justificación: en la primera entrega cada réplica emisora llevaba su propio
+     contador; como todas partían desde la réplica 1, el destino recibía
+     1, 1, 2, 2, 3, 3, lo que no es un reparto circular. Con un único contador
+     por operador el reparto es siempre equilibrado, incluso cuando varios
+     nodos alimentan al mismo operador.
+  b) Bifurcaciones (un nodo con varias salidas): cada evento sigue un solo
+     camino, elegido por turnos entre las salidas.
+     Justificación: el enunciado define el evento como el recorrido de una
+     tupla con un único tiempo total acumulado. Si la tupla se copiara hacia
+     todas las salidas, un mismo evento tendría varios recorridos y varios
+     tiempos.
 
 
 10. USO DE HERRAMIENTAS DE INTELIGENCIA ARTIFICIAL
