@@ -42,6 +42,7 @@ def main():
 
 
     print(f"[+] Sintaxis válida. Nodos: {len(topologia.nodos)} | Eventos a simular: {topologia.eventos_a_simular}")
+    topologia.imprimir_tabla_simbolos()
 
     print("\n[*] Validando reglas semánticas y estructura del grafo (DAG)...")
     if not topologia.validar():

@@ -58,7 +58,13 @@ class Topologia:
             self.adyacentes[origen].append(destino)
             self.predecesores[destino].append(origen)
         return True
-
+    def imprimir_tabla_simbolos(self):
+        print("\nTABLA DE SÍMBOLOS")
+        print(f"  {'Nombre':<20}{'Tipo':<10}{'Línea':<7}{'T. servicio':<13}{'Réplicas'}")
+        print("  " + "-" * 58)
+        for nombre, nodo in self.nodos.items():
+            print(f"  {nombre:<20}{nodo.tipo:<10}{nodo.linea:<7}{nodo.tiempo_servicio:<13}{nodo.replicas}")  
+   
     def validar(self):
         """Valida que la topología cumpla las restricciones de un DAG válido de Stream Processing."""
         fuentes = [n for n in self.nodos.values() if n.tipo == 'FUENTE']
