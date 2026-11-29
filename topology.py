@@ -19,7 +19,7 @@ class Topologia:
         self.adyacentes = {}      # origen -> [destinos]
         self.predecesores = {}    # destino -> [origenes]
         self.errores = []
-        self.eventos_a_simular = 0
+        self.eventos_a_simular = None # Número de eventos a simular, definido por SIMULAR n
 
     def agregar_nodo(self, nodo):
         if nodo.nombre in self.nodos:
@@ -53,11 +53,22 @@ class Topologia:
         if destino not in self.nodos:
             self.errores.append(f"[Error Semántico] Línea {linea}: El nodo destino '{destino}' no existe.")
             return False
+        if destino in self.adyacentes[origen]:
+            self.errores.append(f"[Error Semántico] Línea {linea}: La conexión '{origen}' -> '{destino}' ya fue declarada.")
+            return False
 
-        if destino not in self.adyacentes[origen]:
-            self.adyacentes[origen].append(destino)
-            self.predecesores[destino].append(origen)
+        self.adyacentes[origen].append(destino)
+        self.predecesores[destino].append(origen)
         return True
+
+    
+    def definir_simulacion(self, cantidad, linea):
+        if self.eventos_a_simular is not None:
+            self.errores.append(f"[Error Semántico] Línea {linea}: SIMULAR ya fue indicado antes. Solo se permite una instrucción SIMULAR.")
+            return False
+        self.eventos_a_simular = cantidad
+        return True
+    
     def imprimir_tabla_simbolos(self):
         print("\nTABLA DE SÍMBOLOS")
         print(f"  {'Nombre':<20}{'Tipo':<10}{'Línea':<7}{'T. servicio':<13}{'Réplicas'}")
@@ -75,7 +86,13 @@ class Topologia:
             self.errores.append("[Error Grafo] La topología debe tener al menos una FUENTE.")
         if not sumideros:
             self.errores.append("[Error Grafo] La topología debe tener al menos un SUMIDERO.")
-
+       
+        # Debe existir SIMULAR, con una cantidad mayor a 0
+        if self.eventos_a_simular is None:
+            self.errores.append("[Error Semántico] Falta la instrucción SIMULAR: no se indicó cuántos eventos simular.")
+        elif self.eventos_a_simular <= 0:
+            self.errores.append("[Error Semántico] SIMULAR debe indicar una cantidad de eventos mayor a 0.")
+        
         # 2. Fuentes sin entradas y Sumideros sin salidas
         for f in fuentes:
             if len(self.predecesores[f.nombre]) > 0:

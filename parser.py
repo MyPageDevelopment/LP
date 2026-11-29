@@ -77,8 +77,7 @@ def p_conexion(p):
 # Simulación: SIMULAR n [;]
 def p_simulacion(p):
     '''simulacion : SIMULAR NUMBER opt_semicolon'''
-    topologia_actual.eventos_a_simular = p[2]
-
+    topologia_actual.definir_simulacion(cantidad=p[2], linea=p.lineno(1))
 def p_empty(p):
     '''empty :'''
       # Regla de agrupación: no ejecuta acciones

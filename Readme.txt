@@ -193,6 +193,24 @@ Errores sintácticos:
 
 8. VALIDACIONES SEMÁNTICAS Y ESTRUCTURALES DEL GRAFO
 --------------------------------------------------------------------------------
+Tabla de símbolos:
+  Es el diccionario Topologia.nodos (topology.py). Cada vez que el parser
+  reconoce una declaración, guarda el nodo con su nombre, tipo, línea de
+  declaración, tiempo de servicio y número de réplicas. Se consulta para
+  detectar nombres repetidos y para verificar que cada CONECTAR use nodos
+  declarados. Se imprime apenas termina el análisis sintáctico.
+
+Grafo dirigido:
+  Topologia.adyacentes guarda, para cada nodo, la lista de nodos a los que
+  envía tuplas (aristas de salida); Topologia.predecesores guarda las aristas
+  de entrada. Se construyen a medida que el parser lee cada CONECTAR.
+
+Durante la lectura (al procesar cada instrucción) se informa:
+  - Identificador declarado dos veces (con la línea de ambas declaraciones).
+  - CONECTAR con un nodo de origen o destino que no existe.
+  - CONECTAR repetido: la misma conexión declarada dos veces.
+  - SIMULAR repetido: solo se permite una instrucción SIMULAR.
+
 Antes de simular, el intérprete valida:
   1. Identificadores únicos en la tabla de símbolos y referencias válidas.
   2. Que TIEMPO_SERVICIO y REPLICAS sean enteros estrictamente mayores a 0.
@@ -202,6 +220,7 @@ Antes de simular, el intérprete valida:
      blanco-gris-negro).
   6. Que no existan nodos aislados: todos deben ser alcanzables desde una fuente
      y tener camino hacia un sumidero.
+  7. Que exista una instrucción SIMULAR y que su cantidad sea mayor a 0.
 
 
 9. SIMULACIÓN Y BALANCEO ROUND-ROBIN
